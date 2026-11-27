@@ -307,8 +307,31 @@ select.input { cursor: pointer; }
 .vbar__track { flex: 1; height: 9px; border-radius: 99px; background: var(--paper-2); border: 1px solid var(--line); overflow: hidden; }
 .vbar__fill { display: block; height: 100%; background: var(--green); border-radius: 99px; }
 .vbar b { font-family: var(--font-mono); font-size: 12.5px; color: var(--green-deep); }
+/* Progress matrix: tasks down, coops across. The task column stays put while the coops
+   scroll sideways; the wrapper holds no inputs, so a scrolling overflow is safe here. */
+.detail__main { min-width: 0; }
+.cmx-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.cmx { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 15px; }
+.cmx th, .cmx td { padding: 10px 14px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
+.cmx tbody tr:last-child > * { border-bottom: none; }
+.cmx thead th { background: var(--paper-2); font-family: var(--font-display); font-weight: 700; white-space: nowrap; }
+.cmx thead th small { display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--green-deep); }
+.cmx td { min-width: 132px; border-inline-start: 1px solid var(--rule); }
+.cmx .cmx__task { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--panel); min-width: 120px; max-width: 190px;
+  font-weight: 700; }
+.cmx thead .cmx__task { background: var(--paper-2); font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.cmx__rem { margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--ink-3); overflow-wrap: anywhere; }
+.cmx__none { color: var(--ink-3); }
+.cmx__group th { background: var(--green-tint); color: var(--green-deep); font-family: var(--font-mono); font-size: 12px;
+  font-weight: 700; padding-block: 6px; }
+.cmx__group th span { position: sticky; inset-inline-start: 14px; }
 @media (max-width: 720px) {
   .vtable__row { font-size: 13.5px; gap: 8px; padding: 9px 10px; }
+  .cmx { font-size: 13.5px; }
+  .cmx th, .cmx td { padding: 9px 10px; }
+  .cmx td { min-width: 112px; }
+  .cmx .cmx__task { min-width: 96px; max-width: 132px; }
 }
 
 .alert { display: flex; align-items: center; gap: 10px; background: var(--clay-tint); color: var(--clay);

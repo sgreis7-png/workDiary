@@ -145,6 +145,37 @@ export function parseCoops(values: Record<string, string | undefined>, lang: Lan
   }]
 }
 
+/** One task across every coop: cells[i] belongs to coops[i]; null = that coop has no such task. */
+export interface CoopMatrixRow { task: string; cells: (ProgressRow | null)[] }
+
+/**
+ * Pivot one section of the per-coop reports (structure rows or the BD sub-form) into
+ * task rows × coop columns, for the side-by-side view. Tasks keep first-seen order.
+ * A task name repeated inside one coop gets its own row per occurrence, so a duplicate
+ * is shown rather than silently overwritten by the last one.
+ */
+export function coopMatrix(coops: CoopReport[], section: 'rows' | 'bd'): CoopMatrixRow[] {
+  const out: CoopMatrixRow[] = []
+  const index = new Map<string, number>()
+  coops.forEach((c, ci) => {
+    const seen = new Map<string, number>()
+    for (const r of c[section]) {
+      const task = r.task.trim()
+      const nth = seen.get(task) ?? 0
+      seen.set(task, nth + 1)
+      const key = `${nth}\u0000${task}`
+      let at = index.get(key)
+      if (at === undefined) {
+        at = out.length
+        index.set(key, at)
+        out.push({ task, cells: coops.map(() => null) })
+      }
+      out[at].cells[ci] = r
+    }
+  })
+  return out
+}
+
 export function parseMissing(raw: string | undefined): MissingRow[] {
   if (!raw) return []
   try {

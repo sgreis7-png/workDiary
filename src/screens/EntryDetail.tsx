@@ -10,7 +10,7 @@ import { useStore } from '../store'
 import { useAuth } from '../auth'
 import { SAFETY_INCIDENT_KEY, SAFETY_TRAINING_KEY } from '../data'
 import type { Entry, FieldDef } from '../data'
-import { COOPS_KEY, MISSING_KEY, bdActive, coopLabel, defaultCoop, filledMissing, parseCoops, parseMissing, reasonLabel, taskLabel } from '../lib/reportTables'
+import { COOPS_KEY, MISSING_KEY, bdActive, coopLabel, coopMatrix, defaultCoop, type CoopMatrixRow, filledMissing, parseCoops, parseMissing, reasonLabel, taskLabel } from '../lib/reportTables'
 import type { CoopReport } from '../lib/reportTables'
 import { CoopReports } from '../components/ReportTables'
 import { Section } from '../components/Section'
@@ -73,6 +73,23 @@ export default function EntryDetail() {
       bd: bdActive(c.bd) ? c.bd.filter((r) => r.task.trim()) : [],
     }))
     .filter((c) => c.rows.length > 0 || c.pct > 0 || c.bd.length > 0)
+  // Coops sit side by side: one row per task, one column per coop.
+  const bdRows = coopMatrix(coops, 'bd')
+  const matrixRows = (rows: CoopMatrixRow[]) => rows.map((r, i) => (
+    <tr key={i}>
+      <th scope="row" className="cmx__task">{taskLabel(r.task, lang)}</th>
+      {r.cells.map((cell, ci) => (
+        <td key={ci}>
+          {cell ? (
+            <>
+              <span className="vbar"><span className="vbar__track"><span className="vbar__fill" style={{ width: `${cell.pct}%` }} /></span><b dir="ltr">{cell.pct}%</b></span>
+              {cell.remarks.trim() && <div className="cmx__rem">{cell.remarks}</div>}
+            </>
+          ) : <span className="cmx__none">—</span>}
+        </td>
+      ))}
+    </tr>
+  ))
   const missing = filledMissing(parseMissing(entry.values[MISSING_KEY]))
   const crew = filledCrew(parseCrew(entry.values[CREW_KEY]))
 
@@ -134,43 +151,33 @@ export default function EntryDetail() {
             </motion.div>
           )}
 
-          {!progEdit && coops.map((c, ci) => (
-            <motion.div variants={riseIn} key={ci}>
-              <div className="detail__subhead">
-                {t('progress_report')} — {coopLabel(c.name, lang)}
-                <span className="detail__subhead-val">{t('house_pct')}: {c.pct}%</span>
+          {!progEdit && coops.length > 0 && (
+            <motion.div variants={riseIn}>
+              <div className="detail__subhead">{t('progress_report')}</div>
+              <div className="cmx-scroll">
+                <table className="cmx">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="cmx__task">{t('col_task')}</th>
+                      {coops.map((c, ci) => (
+                        <th scope="col" key={ci}>
+                          {coopLabel(c.name, lang)}
+                          <small>{t('house_pct')}: <span dir="ltr">{c.pct}%</span></small>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matrixRows(coopMatrix(coops, 'rows'))}
+                    {bdRows.length > 0 && (
+                      <tr className="cmx__group"><th scope="colgroup" colSpan={coops.length + 1}><span>{t('bd_field')}</span></th></tr>
+                    )}
+                    {matrixRows(bdRows)}
+                  </tbody>
+                </table>
               </div>
-              <div className="vtable">
-                <div className="vtable__row vtable__row--head vtable__row--progress">
-                  <span>{t('col_task')}</span><span>{t('col_pct')}</span><span>{t('col_remarks')}</span>
-                </div>
-                {c.rows.map((r, i) => (
-                  <div key={i} className="vtable__row vtable__row--progress">
-                    <span>{taskLabel(r.task, lang)}</span>
-                    <span className="vbar"><span className="vbar__track"><span className="vbar__fill" style={{ width: `${r.pct}%` }} /></span><b>{r.pct}%</b></span>
-                    <span>{r.remarks}</span>
-                  </div>
-                ))}
-              </div>
-              {c.bd.length > 0 && (
-                <>
-                  <div className="detail__subhead" style={{ marginTop: 14 }}>{t('bd_field')} — {coopLabel(c.name, lang)}</div>
-                  <div className="vtable">
-                    <div className="vtable__row vtable__row--head vtable__row--progress">
-                      <span>{t('col_task')}</span><span>{t('col_pct')}</span><span>{t('col_remarks')}</span>
-                    </div>
-                    {c.bd.map((r, i) => (
-                      <div key={i} className="vtable__row vtable__row--progress">
-                        <span>{taskLabel(r.task, lang)}</span>
-                        <span className="vbar"><span className="vbar__track"><span className="vbar__fill" style={{ width: `${r.pct}%` }} /></span><b>{r.pct}%</b></span>
-                        <span>{r.remarks}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
             </motion.div>
-          ))}
+          )}
 
           {crew.length > 0 && (
             <Section id="crew" icon="👷" title={tl(lang, 'form_crew_section')}>

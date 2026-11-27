@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   COOPS_KEY, DEFAULT_TASKS, HOUSE_PCT_KEY, PROGRESS_KEY,
-  bdActive, computedPct, defaultCoop, defaultProgressRows, filledMissing, parseCoops, parseMissing, parseProgress, reasonLabel, taskLabel,
+  bdActive, computedPct, coopMatrix, defaultCoop, defaultProgressRows, filledMissing, parseCoops, parseMissing, parseProgress, reasonLabel, taskLabel,
 } from './reportTables'
 import { COOP_TEMPLATE } from '../traffic/wbs'
 
@@ -38,6 +38,30 @@ describe('taskLabel with legacy names', () => {
   it('defaultCoop takes a DB template when given', () => {
     const tpl = [{ id: 'x', project_type: 'hatchery', sort_order: 1, name_he: 'מדגרה א', name_en: 'Hatchery A', critical: false, active: true }]
     expect(defaultCoop('he', 1, tpl).rows.map((r) => r.task)).toEqual(['מדגרה א'])
+  })
+})
+
+// The entry page shows coops side by side. A cell landing under the wrong coop, or a
+// task dropped because another coop lacks it, would misreport a site's progress to the
+// office with nothing on screen to give the mistake away.
+describe('coopMatrix', () => {
+  const row = (task: string, pct: number) => ({ task, pct, remarks: '' })
+  const coop = (name: string, rows: ReturnType<typeof row>[], bd: ReturnType<typeof row>[] = []) => ({ name, pct: 0, rows, bd })
+  it('lines each task up under its own coop and leaves a gap where a coop lacks it', () => {
+    const m = coopMatrix([
+      coop('לול 1', [row('שלד', 100), row('גג', 50)]),
+      coop('לול 2', [row('גג', 20), row('ניקוז', 10)]),
+    ], 'rows')
+    expect(m.map((r) => r.task)).toEqual(['שלד', 'גג', 'ניקוז'])
+    expect(m.map((r) => r.cells.map((c) => c?.pct ?? null))).toEqual([[100, null], [50, 20], [null, 10]])
+  })
+  it('keeps a task name repeated inside one coop as separate rows', () => {
+    const m = coopMatrix([coop('לול 1', [row('גג', 10), row('גג', 90)]), coop('לול 2', [row('גג', 40)])], 'rows')
+    expect(m.map((r) => r.cells.map((c) => c?.pct ?? null))).toEqual([[10, 40], [90, null]])
+  })
+  it('pivots the BD sub-form separately from the structure rows', () => {
+    const m = coopMatrix([coop('לול 1', [row('שלד', 1)], [row('מערכת', 60)]), coop('לול 2', [row('שלד', 2)])], 'bd')
+    expect(m).toEqual([{ task: 'מערכת', cells: [row('מערכת', 60), null] }])
   })
 })
 
