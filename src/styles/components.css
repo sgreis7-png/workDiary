@@ -315,10 +315,11 @@ select.input { cursor: pointer; }
 .cmx th, .cmx td { padding: 10px 14px; border-bottom: 1px solid var(--rule); text-align: start; vertical-align: top; }
 .cmx tbody tr:last-child > * { border-bottom: none; }
 .cmx thead th { background: var(--paper-2); font-family: var(--font-display); font-weight: 700; white-space: nowrap; }
-.cmx thead th small { display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--green-deep); }
-.cmx td { min-width: 132px; border-inline-start: 1px solid var(--rule); }
-.cmx .cmx__task { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--panel); min-width: 120px; max-width: 190px;
+.cmx td { min-width: 100px; border-inline-start: 1px solid var(--rule); }
+.cmx .cmx__task { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--panel); width: 150px; min-width: 112px;
   font-weight: 700; }
+.cmx .cmx__total > * { background: var(--green-tint); }
+.cmx__total td b { font-family: var(--font-mono); font-size: 14px; color: var(--green-deep); }
 .cmx thead .cmx__task { background: var(--paper-2); font-family: var(--font-mono); font-size: 11px; font-weight: 600;
   letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .cmx__rem { margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--ink-3); overflow-wrap: anywhere; }
@@ -329,9 +330,14 @@ select.input { cursor: pointer; }
 @media (max-width: 720px) {
   .vtable__row { font-size: 13.5px; gap: 8px; padding: 9px 10px; }
   .cmx { font-size: 13.5px; }
-  .cmx th, .cmx td { padding: 9px 10px; }
-  .cmx td { min-width: 112px; }
-  .cmx .cmx__task { min-width: 96px; max-width: 132px; }
+  /* Phone: the card's padding costs a coop column, so the table runs closer to the card
+     edge, and each cell stacks the number over the bar to stay narrow. */
+  .cmx-scroll { margin-inline: -18px; }
+  .cmx th, .cmx td { padding: 8px 8px; }
+  .cmx td { min-width: 70px; }
+  .cmx .cmx__task { width: 88px; min-width: 88px; overflow-wrap: anywhere; }
+  .cmx .vbar { flex-direction: column-reverse; align-items: stretch; gap: 3px; }
+  .cmx .vbar__track { flex: none; height: 6px; }
 }
 
 .alert { display: flex; align-items: center; gap: 10px; background: var(--clay-tint); color: var(--clay);

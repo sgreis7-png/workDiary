@@ -161,13 +161,15 @@ export default function EntryDetail() {
                       <th scope="col" className="cmx__task">{t('col_task')}</th>
                       {coops.map((c, ci) => (
                         <th scope="col" key={ci}>
-                          {coopLabel(c.name, lang)}
-                          <small>{t('house_pct')}: <span dir="ltr">{c.pct}%</span></small>
-                        </th>
+{coopLabel(c.name, lang)}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
+                    <tr className="cmx__total">
+                      <th scope="row" className="cmx__task">{t('house_pct')}</th>
+                      {coops.map((c, ci) => <td key={ci}><b dir="ltr">{c.pct}%</b></td>)}
+                    </tr>
                     {matrixRows(coopMatrix(coops, 'rows'))}
                     {bdRows.length > 0 && (
                       <tr className="cmx__group"><th scope="colgroup" colSpan={coops.length + 1}><span>{t('bd_field')}</span></th></tr>
