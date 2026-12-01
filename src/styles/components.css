@@ -1290,3 +1290,25 @@ button.coop-group__head[aria-expanded='false'] { border-bottom: 0; }
 .claude__cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .claude__cols .claude__panel { margin-block-end: 0; }
 @media (min-width: 640px) { .claude__cols { grid-template-columns: 1fr 1fr; } }
+
+/* Editable coop grid (entry form): same task × coop layout as the read-only view, with
+   a slider + remarks input per cell, so cells need room for a usable slider. */
+.cmx--edit td { min-width: 170px; vertical-align: middle; }
+.cmx--edit .cmx__task { width: 190px; min-width: 150px; }
+.cmx__taskedit, .cmx__head { display: flex; align-items: center; gap: 6px; }
+.cmx__taskedit .input, .cmx__head .input { flex: 1; min-width: 0; padding: 7px 10px; font-size: 14px; }
+.cmx__name { font-weight: 800; }
+/* long task names wrap instead of being cut off in a narrow sticky column */
+.cmx .cmx__taskinput { resize: none; line-height: 1.3; font-weight: 700; overflow: hidden; }
+.cmx__reminput { width: 100%; margin-top: 6px; padding: 6px 10px; font-size: 13px; }
+.cmx__bd > * { background: var(--paper-2); }
+.cmx__bd .cmx__task .btn { margin-top: 4px; }
+.cmx-edit .rtable__foot { padding-inline: 0; }
+@media (max-width: 720px) {
+  .cmx--edit td { min-width: 124px; }
+  .cmx--edit .cmx__task { width: 118px; min-width: 118px; }
+  .cmx--edit .cmx__taskedit .input { padding: 6px 7px; font-size: 13px; }
+  .cmx--edit .rtable__del { width: 24px; height: 24px; flex: none; }
+  .cmx--edit .vbar { flex-direction: row; align-items: center; }
+  .cmx-edit .cmx-scroll { margin-inline: 0; }
+}

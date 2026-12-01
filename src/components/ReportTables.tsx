@@ -1,7 +1,7 @@
 import { CSSProperties, Fragment, ReactNode, useRef, useState } from 'react'
 import { Button } from './ui'
 import { useI18n } from '../i18n'
-import { CoopReport, MISSING_REASONS, MissingRow, ProgressRow, computedPct, defaultBdRows, defaultCoop } from '../lib/reportTables'
+import { CoopReport, MISSING_REASONS, MissingRow, addMatrixTask, computedPct, coopMatrix, defaultBdRows, defaultCoop, removeMatrixTask, renameMatrixTask, setMatrixCell } from '../lib/reportTables'
 import { useDialog } from '../lib/useDialog'
 import type { WbsTemplate } from '../traffic/wbs'
 
@@ -20,36 +20,65 @@ export function PctSlider({ value, onChange }: { value: number; onChange: (v: nu
   )
 }
 
-export function ProgressTable({ rows, onChange, injectAfter, injected }: {
-  rows: ProgressRow[]; onChange: (r: ProgressRow[]) => void
-  /** Extra fixed row (e.g. the ציוד BD launcher) rendered after this row index. */
+/** One section (task rows or the ציוד BD list) as a task × coop grid: a row per task,
+    a column per coop, slider + remarks in each cell — the same layout the entry page
+    shows, so the foreman fills in what readers will see. */
+function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, injected }: {
+  coops: CoopReport[]; onChange: (c: CoopReport[]) => void; section: 'rows' | 'bd'
+  /** Column headers: editable coop name + remove (main grid) or plain names (BD panel). */
+  heads: (c: CoopReport, i: number) => ReactNode
+  /** Extra fixed row (the ציוד BD launcher) rendered after this task row. */
   injectAfter?: number; injected?: ReactNode
 }) {
   const { t } = useI18n()
-  const upd = (i: number, patch: Partial<ProgressRow>) =>
-    onChange(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)))
+  const rows = coopMatrix(coops, section)
   return (
-    <div className="rtable">
-      <div className="rtable__head rtable__row--progress">
-        <span>{t('col_task')}</span><span>{t('col_pct')}</span><span>{t('col_remarks')}</span><span />
+    <div className="cmx-edit">
+      <div className="cmx-scroll">
+        <table className="cmx cmx--edit">
+          <thead>
+            <tr>
+              <th scope="col" className="cmx__task">{t('col_task')}</th>
+              {coops.map((c, ci) => <th scope="col" key={ci}>{heads(c, ci)}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {section === 'rows' && (
+              <tr className="cmx__total">
+                <th scope="row" className="cmx__task">{t('house_pct')}</th>
+                {coops.map((c, ci) => <td key={ci}><b dir="ltr">{computedPct(c.rows, c.bd)}%</b></td>)}
+              </tr>
+            )}
+            {rows.length === 0 && injected}
+            {rows.map((r, i) => (
+              <Fragment key={i}>
+                <tr>
+                  <th scope="row" className="cmx__task">
+                    <div className="cmx__taskedit">
+                      <textarea className="input cmx__taskinput" rows={2} value={r.task} placeholder={t('col_task')} aria-label={t('col_task')}
+                        onChange={(e) => onChange(renameMatrixTask(coops, section, r, e.target.value))} />
+                      <button type="button" className="rtable__del" title={t('remove')} aria-label={t('remove')}
+                        onClick={() => onChange(removeMatrixTask(coops, section, r))}>✕</button>
+                    </div>
+                  </th>
+                  {r.cells.map((cell, ci) => (
+                    <td key={ci}>
+                      <PctSlider value={cell?.pct ?? 0}
+                        onChange={(v) => onChange(setMatrixCell(coops, section, r, ci, { pct: v }))} />
+                      <input className="input cmx__reminput" value={cell?.remarks ?? ''} placeholder={t('col_remarks')}
+                        aria-label={t('col_remarks')}
+                        onChange={(e) => onChange(setMatrixCell(coops, section, r, ci, { remarks: e.target.value }))} />
+                    </td>
+                  ))}
+                </tr>
+                {i === (injectAfter ?? -2) && injected}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
       </div>
-      {rows.length === 0 && injected}
-      {rows.map((r, i) => (
-        <Fragment key={i}>
-        <div className="rtable__row rtable__row--progress">
-          <input className="input" value={r.task} placeholder={t('col_task')}
-            onChange={(e) => upd(i, { task: e.target.value })} />
-          <PctSlider value={r.pct} onChange={(v) => upd(i, { pct: v })} />
-          <input className="input" value={r.remarks} placeholder={t('col_remarks')}
-            onChange={(e) => upd(i, { remarks: e.target.value })} />
-          <button type="button" className="rtable__del" title={t('remove')}
-            onClick={() => onChange(rows.filter((_, k) => k !== i))}>✕</button>
-        </div>
-        {i === (injectAfter ?? -2) && injected}
-        </Fragment>
-      ))}
       <div className="rtable__foot">
-        <Button variant="ghost" type="button" onClick={() => onChange([...rows, { task: '', pct: 0, remarks: '' }])}>
+        <Button variant="ghost" type="button" onClick={() => onChange(addMatrixTask(coops, section))}>
           ＋ {t('add_row')}
         </Button>
       </div>
@@ -57,83 +86,74 @@ export function ProgressTable({ rows, onChange, injectAfter, injected }: {
   )
 }
 
-/** Per-coop progress reports: named blocks, each with an overall slider + task
-    table + the ציוד BD sub-form. The foreman adds one block per coop (לול). */
+/** Progress report for every coop in one grid — a column per coop (לול). The ציוד BD
+    list opens in a panel holding the same grid. */
 export function CoopReports({ coops, onChange, template }: { coops: CoopReport[]; onChange: (c: CoopReport[]) => void; template?: WbsTemplate[] }) {
   const { t, lang } = useI18n()
-  const [bdOpen, setBdOpen] = useState<number | null>(null)
+  const [bdOpen, setBdOpen] = useState(false)
   // This panel is rendered inline by the table rather than as its own component, so the hook
   // has to be told when it is actually on screen.
   const panel = useRef<HTMLDivElement>(null)
-  useDialog(panel, () => setBdOpen(null), bdOpen !== null)
-  // the overall percent is derived, never typed: any task edit recomputes it
-  const upd = (i: number, patch: Partial<CoopReport>) =>
-    onChange(coops.map((c, k) => {
-      if (k !== i) return c
-      const next = { ...c, ...patch }
-      if (patch.rows || patch.bd) next.pct = computedPct(next.rows, next.bd)
-      return next
-    }))
+  useDialog(panel, () => setBdOpen(false), bdOpen)
+  const rename = (i: number, name: string) => onChange(coops.map((c, k) => (k === i ? { ...c, name } : c)))
   const remove = (i: number) => {
     if (!window.confirm(`${t('confirm_remove_coop')}\n\n${coops[i].name}`)) return
     onChange(coops.filter((_, k) => k !== i))
   }
-  const openBd = (i: number) => {
+  const openBd = () => {
     // older drafts stored coops without a bd table — seed it on first open
-    if (coops[i].bd.length === 0) upd(i, { bd: defaultBdRows(lang) })
-    setBdOpen(i)
+    if (coops.some((c) => c.bd.length === 0)) onChange(coops.map((c) => (c.bd.length ? c : { ...c, bd: defaultBdRows(lang) })))
+    setBdOpen(true)
   }
   // The BD launcher sits between "חשמל ובקרה" and "גמרים ומסירה"; if the user
   // renamed/removed those rows it falls back to the end of the table.
-  const bdSlot = (rows: ProgressRow[]) => {
-    const at = rows.findIndex((r) => r.task.includes('חשמל') || r.task.includes('Electrical'))
-    return at >= 0 ? at : rows.length - 1
-  }
+  const matrix = coopMatrix(coops, 'rows')
+  const elec = matrix.findIndex((r) => r.task.includes('חשמל') || r.task.includes('Electrical'))
+  const bdSlot = elec >= 0 ? elec : matrix.length - 1
   const bdAvg = (c: CoopReport) =>
     c.bd.length ? Math.round(c.bd.reduce((s, r) => s + r.pct, 0) / c.bd.length) : 0
 
   return (
     <div className="coops">
-      {coops.map((c, i) => (
-        <div key={i} className="coop-card">
-          <div className="coop-card__head">
-            <input className="input coop-card__name" value={c.name}
-              onChange={(e) => upd(i, { name: e.target.value })} />
-            <Button variant="danger" type="button" onClick={() => remove(i)}>{t('remove')}</Button>
-          </div>
-          <div className="house-pct">
-            <span className="house-pct__label">{t('house_pct')}</span>
-            <span className="vbar">
-              <span className="vbar__track"><span className="vbar__fill" style={{ width: `${computedPct(c.rows, c.bd)}%` }} /></span>
-              <b>{computedPct(c.rows, c.bd)}%</b>
-            </span>
-          </div>
-          <ProgressTable rows={c.rows} onChange={(rows) => upd(i, { rows })}
-            injectAfter={bdSlot(c.rows)}
-            injected={
-              <div className="rtable__row rtable__row--progress rtable__row--bd">
+      {coops.length > 0 && (
+        <CoopMatrixEditor coops={coops} onChange={onChange} section="rows"
+          heads={(c, i) => (
+            <div className="cmx__head">
+              <input className="input cmx__name" value={c.name} aria-label={t('coop_name')}
+                onChange={(e) => rename(i, e.target.value)} />
+              <button type="button" className="rtable__del" title={t('remove')} aria-label={t('remove')}
+                onClick={() => remove(i)}>✕</button>
+            </div>
+          )}
+          injectAfter={bdSlot}
+          injected={
+            <tr className="cmx__bd">
+              <th scope="row" className="cmx__task">
                 <span className="rtable__bdlabel">{t('bd_field')}</span>
-                <span className="vbar"><span className="vbar__track"><span className="vbar__fill" style={{ width: `${bdAvg(c)}%` }} /></span><b>{bdAvg(c)}%</b></span>
-                <Button variant="ghost" type="button" onClick={() => openBd(i)}>📋 {t('bd_open')}</Button>
-                <span />
-              </div>
-            }
-          />
-        </div>
-      ))}
+                <Button variant="ghost" type="button" onClick={openBd}>📋 {t('bd_open')}</Button>
+              </th>
+              {coops.map((c, ci) => (
+                <td key={ci}>
+                  <span className="vbar"><span className="vbar__track"><span className="vbar__fill" style={{ width: `${bdAvg(c)}%` }} /></span><b dir="ltr">{bdAvg(c)}%</b></span>
+                </td>
+              ))}
+            </tr>
+          }
+        />
+      )}
       <Button variant="ghost" type="button"
         onClick={() => onChange([...coops, defaultCoop(lang, coops.length + 1, template)])}>
         ＋ {t('add_coop')}
       </Button>
 
-      {bdOpen !== null && coops[bdOpen] && (
-        <div className="modal-backdrop" onClick={() => setBdOpen(null)}>
+      {bdOpen && coops.length > 0 && (
+        <div className="modal-backdrop" onClick={() => setBdOpen(false)}>
           <div className="modal bd-modal" ref={panel} role="dialog" aria-modal="true" aria-label={t('bd_field')} tabIndex={-1}
             onClick={(e) => e.stopPropagation()} dir={lang === 'he' ? 'rtl' : 'ltr'}>
-            <h3 className="bd-modal__title">{t('bd_field')} — {coops[bdOpen].name}</h3>
-            <ProgressTable rows={coops[bdOpen].bd} onChange={(bd) => upd(bdOpen, { bd })} />
+            <h3 className="bd-modal__title">{t('bd_field')}</h3>
+            <CoopMatrixEditor coops={coops} onChange={onChange} section="bd" heads={(c) => c.name} />
             <div className="bd-modal__foot">
-              <Button variant="primary" type="button" onClick={() => setBdOpen(null)}>{t('done')}</Button>
+              <Button variant="primary" type="button" onClick={() => setBdOpen(false)}>{t('done')}</Button>
             </div>
           </div>
         </div>

@@ -194,3 +194,40 @@ export const reasonLabel = (id: string, lang: Lang): string =>
 /** Rows worth showing in reports (missing-material rows the user actually filled). */
 export const filledMissing = (rows: MissingRow[]): MissingRow[] =>
   rows.filter((r) => (r.code + r.desc + r.amount).trim() || r.reason)
+
+// ── Editing through the side-by-side matrix ─────────────────────────────────
+// The form edits the same task × coop grid the detail page shows. A matrix row
+// points at the coops' own row objects (from coopMatrix on this render's coops),
+// so edits find their target by identity and every coop keeps its own list.
+
+/** Change one cell. A coop that lacks the task gets it appended. */
+export function setMatrixCell(coops: CoopReport[], section: 'rows' | 'bd', row: CoopMatrixRow, ci: number, patch: Partial<ProgressRow>): CoopReport[] {
+  const cell = row.cells[ci]
+  return coops.map((c, k) => {
+    if (k !== ci) return c
+    const list = cell
+      ? c[section].map((r) => (r === cell ? { ...r, ...patch } : r))
+      : [...c[section], { task: row.task, pct: 0, remarks: '', ...patch }]
+    const next = { ...c, [section]: list }
+    return { ...next, pct: computedPct(next.rows, next.bd) }
+  })
+}
+
+/** Rename a task in every coop that has it. */
+export function renameMatrixTask(coops: CoopReport[], section: 'rows' | 'bd', row: CoopMatrixRow, task: string): CoopReport[] {
+  const hit = new Set(row.cells.filter((c): c is ProgressRow => !!c))
+  return coops.map((c) => ({ ...c, [section]: c[section].map((r) => (hit.has(r) ? { ...r, task } : r)) }))
+}
+
+/** Remove a task from every coop. */
+export function removeMatrixTask(coops: CoopReport[], section: 'rows' | 'bd', row: CoopMatrixRow): CoopReport[] {
+  const hit = new Set(row.cells.filter((c): c is ProgressRow => !!c))
+  return coops.map((c) => {
+    const next = { ...c, [section]: c[section].filter((r) => !hit.has(r)) }
+    return { ...next, pct: computedPct(next.rows, next.bd) }
+  })
+}
+
+/** Add an empty task row to every coop. */
+export const addMatrixTask = (coops: CoopReport[], section: 'rows' | 'bd'): CoopReport[] =>
+  coops.map((c) => ({ ...c, [section]: [...c[section], { task: '', pct: 0, remarks: '' }] }))
