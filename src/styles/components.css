@@ -179,7 +179,10 @@ select.input { cursor: pointer; }
 .rtable__bdlabel { font-weight: 800; font-size: 15px; padding-inline-start: 4px; }
 .bd-modal { max-width: 760px; width: min(94vw, 760px); max-height: 86vh; overflow-y: auto; }
 .bd-modal__title { margin: 0 0 14px; font-size: 18px; }
-.bd-modal__foot { margin-top: 14px; display: flex; justify-content: flex-end; }
+/* Done stays pinned to the panel's bottom edge: with the coop grid the panel is taller than
+   the screen and a Done button below the fold read as "missing". */
+.bd-modal__foot { margin-top: 14px; display: flex; justify-content: flex-end; position: sticky; bottom: 0; z-index: 3;
+  background: var(--panel); padding-block: 10px; border-top: 1px solid var(--line); }
 .coop-card { width: 100%; border: 1px solid var(--rule); border-radius: 14px; padding: 16px; background: var(--paper); }
 .coop-card__head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .coop-card__name { max-width: 220px; font-weight: 800; font-size: 16px; }
@@ -1304,6 +1307,11 @@ button.coop-group__head[aria-expanded='false'] { border-bottom: 0; }
 .cmx__bd > * { background: var(--paper-2); }
 .cmx__bd .cmx__task .btn { margin-top: 4px; }
 .cmx-edit .rtable__foot { padding-inline: 0; }
+/* .coops is a flex column with align-items:flex-start, which sizes this wrapper to the
+   table's full width — so .cmx-scroll never scrolled and, from the second coop on, the
+   grid spilled past the form and was clipped off-screen (save button with it on some
+   phones). Stretch to the form's width and let the inner wrapper scroll instead. */
+.coops > .cmx-edit { align-self: stretch; min-width: 0; max-width: 100%; }
 @media (max-width: 720px) {
   .cmx--edit td { min-width: 124px; }
   .cmx--edit .cmx__task { width: 118px; min-width: 118px; }

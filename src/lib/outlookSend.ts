@@ -73,19 +73,22 @@ async function getToken(loginHint?: string): Promise<string> {
       // expired session, revoked consent, missing cache — fall through to popup
     }
   }
-  try {
-    const res = await app.acquireTokenPopup({ scopes: SCOPES, account, loginHint })
-    app.setActiveAccount(res.account)
-    return res.accessToken
-  } catch (e) {
-    // A flag left by an earlier abandoned popup blocks every later attempt for good. Clear it
-    // and try once more; a second failure is a real one and is reported.
-    if (!isInteractionInProgress(e)) throw e
-    clearStuckInteraction()
-    const res = await app.acquireTokenPopup({ scopes: SCOPES, account, loginHint })
-    app.setActiveAccount(res.account)
-    return res.accessToken
-  }
+  // A flag left by an earlier abandoned popup blocks every later attempt for good, so clear it
+  // BEFORE opening the popup. It used to be cleared after a failed first try and the popup
+  // retried — but by then the click's user activation was spent, so the browser blocked the
+  // retry and the user saw "allow popups" for what was really a stuck sign-in. Safe here: the
+  // send dialog is locked while a send is in flight, so no live popup of ours owns the flag.
+  clearStuckInteraction()
+  const res = await app.acquireTokenPopup({ scopes: SCOPES, account, loginHint })
+  app.setActiveAccount(res.account)
+  return res.accessToken
+}
+
+/** Load and initialise MSAL ahead of the click, so the click reaches window.open quickly.
+ *  Browsers only allow a popup within a few seconds of the user's tap; downloading ~170KB of
+ *  MSAL on a site connection used up that window and the popup was blocked. */
+export function preloadOutlook(): void {
+  getMsal().catch(() => { msalPromise = null })
 }
 
 /** True when the failure is the browser blocking the Microsoft login popup. */

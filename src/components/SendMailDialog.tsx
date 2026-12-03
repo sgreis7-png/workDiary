@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { useAuth } from '../auth'
-import { isPopupBlocked, parseRecipients, sendMailViaOutlook } from '../lib/outlookSend'
+import { isPopupBlocked, parseRecipients, preloadOutlook, sendMailViaOutlook } from '../lib/outlookSend'
 import { ReportSendError, sendReportByEmail } from '../lib/sendReport'
 import { fetchLists, type DistList } from '../lib/distLists'
 import { fetchDirectory } from '../api'
@@ -43,6 +43,9 @@ export function SendMailDialog({ subject: initialSubject, html, onClose, onSent 
   useEffect(() => {
     fetchLists().then(setLists).catch(() => {})
     fetchDirectory().then(setDirectory).catch(() => {})
+    // the Outlook button opens a Microsoft popup; get MSAL ready now so the click still
+    // counts as a user gesture by the time the popup opens
+    preloadOutlook()
   }, [])
 
   const toggleList = (id: string) => setPicked((p) => {
