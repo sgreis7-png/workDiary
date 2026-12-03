@@ -3,7 +3,7 @@
 // from their own mail client).
 import type { Entry, FieldDef } from './data'
 import { deptIdOf, MALFUNCTION_DEPT_KEY, MALFUNCTION_TEXT_KEY, SAFETY_INCIDENT_KEY, SAFETY_TRAINING_KEY } from './data'
-import { MISSING_KEY, bdActive, coopLabel, filledMissing, parseCoops, parseMissing, reasonLabel, taskLabel } from './lib/reportTables'
+import { MISSING_KEY, bdActive, coopLabel, coopMatrix, filledMissing, parseCoops, parseMissing, reasonLabel, taskLabel } from './lib/reportTables'
 import { CREW_KEY, ISSUE_BLOCKING_KEY, filledCrew, parseCrew, type CrewRow } from './lib/crewRows'
 import { escapeHtml } from './lib/html'
 
@@ -49,17 +49,42 @@ export function buildReportHtml(o: {
     `<td style="padding:10px 14px;background:#f0f4ee;color:${I};font-weight:800;font-size:14px;border-bottom:1px solid ${LINE};${w}">${s}</td>`
   const td = (s: string, extra = '') =>
     `<td style="padding:10px 14px;color:${I};font-size:15px;vertical-align:middle;border-bottom:1px solid ${LINE};${extra}">${s}</td>`
-  const bar = (pct: number) =>
-    `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;background:${LINE};border-radius:6px;height:10px;min-width:80px"><div style="width:${pct}%;background:${GREEN};height:10px;border-radius:6px"></div></div><b style="font-size:13px">${pct}%</b></div>`
-  const progressRowsHtml = (rows: { task: string; pct: number; remarks: string }[]) => `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid ${LINE};border-radius:12px;overflow:hidden">
-      <tr>${th('משימה', 'width:30%')}${th('אחוז ביצוע', 'width:32%')}${th('הערות')}</tr>
-      ${rows.map((r, i) => `<tr style="background:${i % 2 ? '#f6f8f4' : '#ffffff'}">${td(esc(r.task))}${td(bar(r.pct))}${td(esc(r.remarks))}</tr>`).join('')}
-    </table>`
-  const progressHtml = coops.map((c) => `
-    <div style="font-size:18px;font-weight:800;color:${I};margin:26px 0 6px">דו״ח התקדמות — ${esc(c.name)} · <span style="color:${GREEN}">${c.pct}%</span></div>
-    ${progressRowsHtml(c.rows)}
-    ${c.bd.length ? `<div style="font-size:16px;font-weight:800;color:${I};margin:16px 0 6px">ציוד BD — ${esc(c.name)}</div>${progressRowsHtml(c.bd)}` : ''}`).join('')
+  // Progress: one table like the entry page — a row per task, a column per coop, the coop
+  // total on top, ציוד BD as its own row group. Plain nested tables, no flex: Outlook's Word
+  // renderer ignores flex and percentage-width divs. A wide site is split into tables of
+  // COLS coops each so a column never gets too narrow to read at 680px.
+  const COLS = 4
+  const cellBar = (pct: number) =>
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:4px"><tr>${
+      pct > 0 ? `<td width="${pct}%" style="width:${pct}%;background:${GREEN};height:8px;font-size:0;line-height:0">&nbsp;</td>` : ''}${
+      pct < 100 ? `<td style="background:${LINE};height:8px;font-size:0;line-height:0">&nbsp;</td>` : ''}</tr></table>`
+  const cell = (r: { pct: number; remarks: string } | null) => r
+    ? `<b style="font-size:14px;color:#1f6f1b">${r.pct}%</b>${cellBar(r.pct)}${r.remarks.trim() ? `<div style="font-size:13px;color:${MUT};margin-top:4px;line-height:1.35">${esc(r.remarks)}</div>` : ''}`
+    : `<span style="color:#94a094">—</span>`
+  const taskTd = (s: string, bg: string) =>
+    `<td style="padding:10px 12px;color:${I};font-weight:700;font-size:14px;vertical-align:top;border-bottom:1px solid ${LINE};background:${bg};width:28%">${s}</td>`
+  const valTd = (s: string, bg: string) =>
+    `<td style="padding:10px 12px;color:${I};font-size:14px;vertical-align:top;border-bottom:1px solid ${LINE};border-right:1px solid ${LINE};background:${bg}">${s}</td>`
+  const matrixTable = (group: typeof coops) => {
+    const rowsM = coopMatrix(group, 'rows')
+    const bdM = coopMatrix(group, 'bd')
+    const head = `<tr>${th('משימה', 'width:28%')}${group.map((c) => th(esc(c.name), `border-right:1px solid ${LINE}`)).join('')}</tr>`
+    const total = `<tr>${taskTd('סה״כ התקדמות', '#e8f4e6')}${group.map((c) => valTd(`<b style="font-size:15px;color:#1f6f1b">${c.pct}%</b>`, '#e8f4e6')).join('')}</tr>`
+    const body = (m: typeof rowsM) => m.map((r, i) => {
+      const bg = i % 2 ? '#f6f8f4' : '#ffffff'
+      return `<tr>${taskTd(esc(r.task), bg)}${r.cells.map((c) => valTd(cell(c), bg)).join('')}</tr>`
+    }).join('')
+    const bdGroup = bdM.length
+      ? `<tr><td colspan="${group.length + 1}" style="padding:7px 12px;background:#e8f4e6;color:#1f6f1b;font-weight:800;font-size:13px;border-bottom:1px solid ${LINE}">ציוד BD</td></tr>${body(bdM)}`
+      : ''
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid ${LINE};border-radius:12px;overflow:hidden;table-layout:fixed;margin-top:8px">
+      ${head}${total}${body(rowsM)}${bdGroup}</table>`
+  }
+  const groups: (typeof coops)[] = []
+  for (let i = 0; i < coops.length; i += COLS) groups.push(coops.slice(i, i + COLS))
+  const progressHtml = coops.length ? `
+    <div style="font-size:18px;font-weight:800;color:${I};margin:26px 0 6px">דו״ח התקדמות</div>
+    ${groups.map(matrixTable).join('')}` : ''
   // Safety block: training answer only when answered; incident row only when an
   // incident was recorded (empty = nothing happened → stays out of the report).
   const training = String(v[SAFETY_TRAINING_KEY] ?? '').trim()

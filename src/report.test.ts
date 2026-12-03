@@ -66,7 +66,8 @@ describe('progress-report + missing-material rendering', () => {
   const text = buildReportText({ projectName: 'p', authorName: 'a', entry: e, defs })
 
   it('renders legacy flat keys as a single coop with total and bars in HTML', () => {
-    expect(html).toContain('דו״ח התקדמות — לול 1')
+    expect(html).toContain('דו״ח התקדמות')
+    expect(html).toContain('לול 1')
     expect(html).toContain('70%')
     // email report is Hebrew: standard task names stored in English are normalized
     expect(html).toContain('סט קצה אחורי')
@@ -104,17 +105,33 @@ describe('multi-coop progress rendering', () => {
   const html = buildReportHtml({ projectName: 'p', authorName: 'a', entry: e, defs }, 'https://logo.png')
   const text = buildReportText({ projectName: 'p', authorName: 'a', entry: e, defs })
 
-  it('renders one section per coop in HTML', () => {
-    expect(html).toContain('דו״ח התקדמות — לול 1')
-    expect(html).toContain('דו״ח התקדמות — לול 2')
+  it('renders all coops side by side in one table, like the entry page', () => {
+    // one progress heading and one progress table, coops as columns
+    expect((html.match(/דו״ח התקדמות/g) ?? []).length).toBe(1)
+    const table = html.slice(html.indexOf('דו״ח התקדמות'))
+    const headRow = table.slice(table.indexOf('<tr>'), table.indexOf('</tr>'))
+    expect(headRow).toContain('משימה')
+    expect(headRow).toContain('לול 1')
+    expect(headRow).toContain('לול 2')
+    expect(html).toContain('סה״כ התקדמות')
     expect(html).toContain('כיסוי גג')
     expect(html).toContain('חשמל ובקרה')
     expect(html).toContain('width:50%')
+    expect(html).toContain('בהמתנה')
+    // no flex: Outlook desktop ignores it
+    expect(table).not.toContain('display:flex')
   })
-  it('renders the BD sub-form only for coops where it was touched', () => {
-    expect(html).toContain('ציוד BD — לול 1')
+  it('renders the BD group once, with a dash for coops whose BD form was untouched', () => {
+    expect((html.match(/ציוד BD/g) ?? []).length).toBe(1)
     expect(html).toContain('מסוע ביצים')
-    expect(html).not.toContain('ציוד BD — לול 2')
+    expect(html).toContain('—</span>')
+  })
+  it('splits more than four coops into several tables', () => {
+    const many = JSON.stringify(Array.from({ length: 5 }, (_, i) => ({ name: `לול ${i + 1}`, pct: 0, rows: [{ task: 'כיסוי גג', pct: 10, remarks: '' }], bd: [] })))
+    const h = buildReportHtml({ projectName: 'p', authorName: 'a', entry: { ...entry, values: { ...entry.values, progress_coops: many } }, defs }, 'https://logo.png')
+    const prog = h.slice(h.indexOf('דו״ח התקדמות'))
+    expect((prog.match(/table-layout:fixed/g) ?? []).length).toBe(2)
+    expect(prog).toContain('לול 5')
   })
   it('renders one block per coop in plain text, totals computed from the tasks', () => {
     // (100 + 60 + 0) / 3 — the stored hand-typed 75 is ignored
