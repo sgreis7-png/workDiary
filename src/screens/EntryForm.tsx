@@ -15,7 +15,7 @@ import { useStore } from '../store'
 import { useAuth } from '../auth'
 import { MALFUNCTION_DEPT_KEY, MALFUNCTION_TEXT_KEY, SAFETY_INCIDENT_KEY, SAFETY_TRAINING_KEY, deptIdOf, deptLabel } from '../data'
 import type { FieldDef } from '../data'
-import { COOPS_KEY, MISSING_KEY, defaultCoop, parseCoops, parseMissing } from '../lib/reportTables'
+import { COOPS_KEY, MISSING_KEY, defaultCoop, parseCoops, parseMissing, restoreStandardTasks } from '../lib/reportTables'
 import type { CoopReport, MissingRow } from '../lib/reportTables'
 import { CoopReports, MissingTable } from '../components/ReportTables'
 import { notifyEntryEdited } from '../lib/notifyNewRecord'
@@ -262,7 +262,13 @@ export default function EntryForm() {
     setCopyBusy(true)
     try {
       const e = await lastEntryForProject(project)
-      if (e) { const v = { ...e.values }; delete v.work_date; setValues(v) }
+      if (e) {
+        const v = { ...e.values }; delete v.work_date
+        // rows deleted in the last report were for that report only — copy brings them back
+        const copied = parseCoops(v, lang)
+        if (copied.length) v[COOPS_KEY] = JSON.stringify(restoreStandardTasks(copied, lang, templateFor(projects.find((p) => p.id === project)?.project_type)))
+        setValues(v)
+      }
     } finally { setCopyBusy(false) }
   }
   // autofill location from GPS

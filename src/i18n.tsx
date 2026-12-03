@@ -361,6 +361,7 @@ export const STRINGS = {
   progress_report:{ he: 'דו״ח התקדמות', en: 'Progress report' },
   house_pct:      { he: 'סה״כ התקדמות', en: 'Total progress' },
   add_coop:       { he: 'הוסף לול חדש', en: 'Add new coop' },
+  restore_rows:     { he: '↺ החזר שורות שנמחקו', en: '↺ Restore deleted rows' },
   coop_name:      { he: 'שם הלול', en: 'Coop name' },
   bd_field:       { he: 'ציוד BD', en: 'BD equipment' },
   edit_progress:  { he: 'עריכת דוחות התקדמות', en: 'Edit progress reports' },

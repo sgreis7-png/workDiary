@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   COOPS_KEY, DEFAULT_TASKS, HOUSE_PCT_KEY, PROGRESS_KEY,
-  addMatrixTask, bdActive, computedPct, coopMatrix, defaultCoop, removeMatrixTask, renameMatrixTask, setMatrixCell, defaultProgressRows, filledMissing, parseCoops, parseMissing, parseProgress, reasonLabel, taskLabel,
+  addMatrixTask, missingStandardTasks, restoreStandardTasks, bdActive, computedPct, coopMatrix, defaultCoop, removeMatrixTask, renameMatrixTask, setMatrixCell, defaultProgressRows, filledMissing, parseCoops, parseMissing, parseProgress, reasonLabel, taskLabel,
 } from './reportTables'
 import { COOP_TEMPLATE } from '../traffic/wbs'
 
@@ -187,5 +187,35 @@ describe('matrix editing', () => {
     const m = coopMatrix(coops, 'rows')
     expect(m).toHaveLength(2)
     expect(m[1].cells.every((c) => c && c.task === '')).toBe(true)
+  })
+})
+
+describe('restoreStandardTasks', () => {
+  it('puts a deleted standard row back in its place at 0%, keeping the others', () => {
+    const c = defaultCoop('he', 1)
+    c.rows[0].pct = 40
+    const deleted = c.rows[2].task
+    const cut = [{ ...c, rows: c.rows.filter((_, i) => i !== 2) }]
+    expect(missingStandardTasks(cut)).toBe(true)
+    const [back] = restoreStandardTasks(cut, 'he')
+    expect(back.rows.map((r) => r.task)).toEqual(c.rows.map((r) => r.task))
+    expect(back.rows[2]).toEqual({ task: deleted, pct: 0, remarks: '' })
+    expect(back.rows[0].pct).toBe(40)
+    expect(missingStandardTasks([back])).toBe(false)
+  })
+  it('keeps custom rows and treats an English-named task as present', () => {
+    const c = defaultCoop('he', 1)
+    const rows = [{ task: DEFAULT_TASKS[0].en, pct: 10, remarks: '' }, { task: 'משימה שלי', pct: 5, remarks: 'x' }]
+    const [back] = restoreStandardTasks([{ ...c, rows }], 'he')
+    expect(back.rows.filter((r) => r.task === DEFAULT_TASKS[0].he || r.task === DEFAULT_TASKS[0].en)).toHaveLength(1)
+    expect(back.rows.some((r) => r.task === 'משימה שלי' && r.remarks === 'x')).toBe(true)
+    expect(back.rows).toHaveLength(DEFAULT_TASKS.length + 1)
+  })
+  it('restores deleted BD rows but leaves a never-opened empty BD list empty', () => {
+    const c = defaultCoop('he', 1)
+    const [a] = restoreStandardTasks([{ ...c, bd: c.bd.slice(1) }], 'he')
+    expect(a.bd).toHaveLength(c.bd.length)
+    const [b] = restoreStandardTasks([{ ...c, bd: [] }], 'he')
+    expect(b.bd).toEqual([])
   })
 })

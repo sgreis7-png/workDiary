@@ -1319,4 +1319,21 @@ button.coop-group__head[aria-expanded='false'] { border-bottom: 0; }
   .cmx--edit .rtable__del { width: 24px; height: 24px; flex: none; }
   .cmx--edit .vbar { flex-direction: row; align-items: center; }
   .cmx-edit .cmx-scroll { margin-inline: 0; }
+  /* one coop at a time (tabs above): the column takes the rest of the row, no sideways scroll */
+  /* ...and stacks: task name on its own line, slider + remarks full width under it */
+  .cmx-edit--one .cmx-scroll { overflow: visible; }
+  .cmx-edit--one .cmx, .cmx-edit--one .cmx tbody, .cmx-edit--one .cmx thead,
+  .cmx-edit--one .cmx tr, .cmx-edit--one .cmx th, .cmx-edit--one .cmx td { display: block; width: auto; min-width: 0; }
+  .cmx-edit--one .cmx tr { border-bottom: 1px solid var(--rule); }
+  .cmx-edit--one .cmx tbody tr:last-child { border-bottom: none; }
+  .cmx-edit--one .cmx th, .cmx-edit--one .cmx td { border: none; }
+  .cmx-edit--one .cmx .cmx__task { position: static; width: auto; min-width: 0; padding-bottom: 2px; }
+  .cmx-edit--one .cmx thead .cmx__task { display: none; }
+  .cmx-edit--one .cmx__taskinput { min-height: 0; }
+  .cmx-edit--one .cmx__total, .cmx-edit--one .cmx__bd { display: flex !important; align-items: center; justify-content: space-between; }
+  .cmx-edit--one .cmx__total > *, .cmx-edit--one .cmx__bd > * { flex: 1; }
+  .cmx-edit--one .cmx__total { background: var(--green-tint); }
+  .cmx-edit--one .cmx__bd { background: var(--paper-2); gap: 8px; flex-wrap: wrap; }
+  .cmx-edit--one .cmx__total > *, .cmx-edit--one .cmx__bd > * { background: transparent; }
+  .coop-tabs--edit { margin-bottom: 4px; align-self: stretch; }
 }

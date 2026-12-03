@@ -231,3 +231,43 @@ export function removeMatrixTask(coops: CoopReport[], section: 'rows' | 'bd', ro
 /** Add an empty task row to every coop. */
 export const addMatrixTask = (coops: CoopReport[], section: 'rows' | 'bd'): CoopReport[] =>
   coops.map((c) => ({ ...c, [section]: [...c[section], { task: '', pct: 0, remarks: '' }] }))
+
+/** Rows of a list that has standard tasks missing, put back in their standard place. A
+ *  task counts as present under either language's name; existing rows keep their values
+ *  and custom rows stay where they were. */
+function withStandard(rows: ProgressRow[], std: { he: string; en: string }[], lang: Lang): ProgressRow[] {
+  const has = (t: { he: string; en: string }) => rows.some((r) => r.task.trim() === t.he || r.task.trim() === t.en)
+  const out = [...rows]
+  std.forEach((t, k) => {
+    if (has(t)) return
+    // after the nearest earlier standard task that is present, else at the top
+    let at = 0
+    for (let j = k - 1; j >= 0; j--) {
+      const prev = std[j]
+      const i = out.findIndex((r) => r.task.trim() === prev.he || r.task.trim() === prev.en)
+      if (i >= 0) { at = i + 1; break }
+    }
+    out.splice(at, 0, { task: t[lang], pct: 0, remarks: '' })
+  })
+  return out
+}
+
+/** True when any coop lacks one of the standard task or ציוד BD rows (e.g. the user deleted it). */
+export function missingStandardTasks(coops: CoopReport[], template?: WbsTemplate[]): boolean {
+  const std = templateRows(template)
+  const lacks = (rows: ProgressRow[], list: { he: string; en: string }[]) =>
+    list.some((t) => !rows.some((r) => r.task.trim() === t.he || r.task.trim() === t.en))
+  return coops.some((c) => lacks(c.rows, std) || (c.bd.length > 0 && lacks(c.bd, BD_TASKS)))
+}
+
+/** Put deleted standard rows back into every coop at 0%. Deleting a row only drops it from
+ *  the report at hand; a new report, or this restore, brings it back. An empty BD list was
+ *  never opened and is seeded on first open, so it is left alone. */
+export function restoreStandardTasks(coops: CoopReport[], lang: Lang, template?: WbsTemplate[]): CoopReport[] {
+  const std = templateRows(template)
+  return coops.map((c) => {
+    const rows = withStandard(c.rows, std, lang)
+    const bd = c.bd.length ? withStandard(c.bd, BD_TASKS, lang) : c.bd
+    return { ...c, rows, bd, pct: computedPct(rows, bd) }
+  })
+}

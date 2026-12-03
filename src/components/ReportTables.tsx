@@ -1,8 +1,9 @@
 import { CSSProperties, Fragment, ReactNode, useRef, useState } from 'react'
 import { Button } from './ui'
 import { useI18n } from '../i18n'
-import { CoopReport, MISSING_REASONS, MissingRow, addMatrixTask, computedPct, coopMatrix, defaultBdRows, defaultCoop, removeMatrixTask, renameMatrixTask, setMatrixCell } from '../lib/reportTables'
+import { CoopReport, MISSING_REASONS, missingStandardTasks, restoreStandardTasks, MissingRow, addMatrixTask, computedPct, coopMatrix, defaultBdRows, defaultCoop, removeMatrixTask, renameMatrixTask, setMatrixCell } from '../lib/reportTables'
 import { useDialog } from '../lib/useDialog'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import type { WbsTemplate } from '../traffic/wbs'
 
 /** 0–100 slider rendered as a filled bar; big thumb on touch, slim bar on desktop. */
@@ -23,8 +24,10 @@ export function PctSlider({ value, onChange }: { value: number; onChange: (v: nu
 /** One section (task rows or the ציוד BD list) as a task × coop grid: a row per task,
     a column per coop, slider + remarks in each cell — the same layout the entry page
     shows, so the foreman fills in what readers will see. */
-function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, injected }: {
+function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, injected, cols }: {
   coops: CoopReport[]; onChange: (c: CoopReport[]) => void; section: 'rows' | 'bd'
+  /** Which coop columns to show (indices into coops). Phones show one at a time. */
+  cols?: number[]
   /** Column headers: editable coop name + remove (main grid) or plain names (BD panel). */
   heads: (c: CoopReport, i: number) => ReactNode
   /** Extra fixed row (the ציוד BD launcher) rendered after this task row. */
@@ -32,21 +35,22 @@ function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, inject
 }) {
   const { t } = useI18n()
   const rows = coopMatrix(coops, section)
+  const shown = cols ?? coops.map((_, i) => i)
   return (
-    <div className="cmx-edit">
+    <div className={`cmx-edit${cols ? ' cmx-edit--one' : ''}`}>
       <div className="cmx-scroll">
         <table className="cmx cmx--edit">
           <thead>
             <tr>
               <th scope="col" className="cmx__task">{t('col_task')}</th>
-              {coops.map((c, ci) => <th scope="col" key={ci}>{heads(c, ci)}</th>)}
+              {shown.map((ci) => <th scope="col" key={ci}>{heads(coops[ci], ci)}</th>)}
             </tr>
           </thead>
           <tbody>
             {section === 'rows' && (
               <tr className="cmx__total">
                 <th scope="row" className="cmx__task">{t('house_pct')}</th>
-                {coops.map((c, ci) => <td key={ci}><b dir="ltr">{computedPct(c.rows, c.bd)}%</b></td>)}
+                {shown.map((ci) => <td key={ci}><b dir="ltr">{computedPct(coops[ci].rows, coops[ci].bd)}%</b></td>)}
               </tr>
             )}
             {rows.length === 0 && injected}
@@ -61,7 +65,7 @@ function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, inject
                         onClick={() => onChange(removeMatrixTask(coops, section, r))}>✕</button>
                     </div>
                   </th>
-                  {r.cells.map((cell, ci) => (
+                  {shown.map((ci) => { const cell = r.cells[ci]; return (
                     <td key={ci}>
                       <PctSlider value={cell?.pct ?? 0}
                         onChange={(v) => onChange(setMatrixCell(coops, section, r, ci, { pct: v }))} />
@@ -69,7 +73,7 @@ function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, inject
                         aria-label={t('col_remarks')}
                         onChange={(e) => onChange(setMatrixCell(coops, section, r, ci, { remarks: e.target.value }))} />
                     </td>
-                  ))}
+                  ) })}
                 </tr>
                 {i === (injectAfter ?? -2) && injected}
               </Fragment>
@@ -91,6 +95,12 @@ function CoopMatrixEditor({ coops, onChange, section, heads, injectAfter, inject
 export function CoopReports({ coops, onChange, template }: { coops: CoopReport[]; onChange: (c: CoopReport[]) => void; template?: WbsTemplate[] }) {
   const { t, lang } = useI18n()
   const [bdOpen, setBdOpen] = useState(false)
+  // A phone has room for one coop column with a usable slider; side-by-side columns made the
+  // grid scroll sideways and read as "cut off". Phones pick the coop from tabs instead.
+  const phone = useMediaQuery('(max-width: 720px)')
+  const [sel, setSel] = useState(0)
+  const cur = Math.min(sel, Math.max(coops.length - 1, 0))
+  const cols = phone && coops.length > 0 ? [cur] : undefined
   // This panel is rendered inline by the table rather than as its own component, so the hook
   // has to be told when it is actually on screen.
   const panel = useRef<HTMLDivElement>(null)
@@ -99,6 +109,7 @@ export function CoopReports({ coops, onChange, template }: { coops: CoopReport[]
   const remove = (i: number) => {
     if (!window.confirm(`${t('confirm_remove_coop')}\n\n${coops[i].name}`)) return
     onChange(coops.filter((_, k) => k !== i))
+    if (cur >= i && cur > 0) setSel(cur - 1)
   }
   const openBd = () => {
     // older drafts stored coops without a bd table — seed it on first open
@@ -115,8 +126,18 @@ export function CoopReports({ coops, onChange, template }: { coops: CoopReport[]
 
   return (
     <div className="coops">
+      {cols && coops.length > 1 && (
+        <div className="coop-tabs coop-tabs--edit" role="tablist" aria-label={t('coop_name')}>
+          {coops.map((c, i) => (
+            <button key={i} type="button" role="tab" aria-selected={i === cur}
+              className={`coop-tab${i === cur ? ' on' : ''}`} onClick={() => setSel(i)}>
+              {c.name || `#${i + 1}`}
+            </button>
+          ))}
+        </div>
+      )}
       {coops.length > 0 && (
-        <CoopMatrixEditor coops={coops} onChange={onChange} section="rows"
+        <CoopMatrixEditor coops={coops} onChange={onChange} section="rows" cols={cols}
           heads={(c, i) => (
             <div className="cmx__head">
               <input className="input cmx__name" value={c.name} aria-label={t('coop_name')}
@@ -132,26 +153,32 @@ export function CoopReports({ coops, onChange, template }: { coops: CoopReport[]
                 <span className="rtable__bdlabel">{t('bd_field')}</span>
                 <Button variant="ghost" type="button" onClick={openBd}>📋 {t('bd_open')}</Button>
               </th>
-              {coops.map((c, ci) => (
+              {(cols ?? coops.map((_, k) => k)).map((ci) => { const c = coops[ci]; return (
                 <td key={ci}>
                   <span className="vbar"><span className="vbar__track"><span className="vbar__fill" style={{ width: `${bdAvg(c)}%` }} /></span><b dir="ltr">{bdAvg(c)}%</b></span>
                 </td>
-              ))}
+              ) })}
             </tr>
           }
         />
       )}
       <Button variant="ghost" type="button"
-        onClick={() => onChange([...coops, defaultCoop(lang, coops.length + 1, template)])}>
+        onClick={() => { onChange([...coops, defaultCoop(lang, coops.length + 1, template)]); setSel(coops.length) }}>
         ＋ {t('add_coop')}
       </Button>
+      {/* Deleting a row only drops it from this report; it can always come back. */}
+      {coops.length > 0 && missingStandardTasks(coops, template) && (
+        <Button variant="ghost" type="button" onClick={() => onChange(restoreStandardTasks(coops, lang, template))}>
+          {t('restore_rows')}
+        </Button>
+      )}
 
       {bdOpen && coops.length > 0 && (
         <div className="modal-backdrop" onClick={() => setBdOpen(false)}>
           <div className="modal bd-modal" ref={panel} role="dialog" aria-modal="true" aria-label={t('bd_field')} tabIndex={-1}
             onClick={(e) => e.stopPropagation()} dir={lang === 'he' ? 'rtl' : 'ltr'}>
             <h3 className="bd-modal__title">{t('bd_field')}</h3>
-            <CoopMatrixEditor coops={coops} onChange={onChange} section="bd" heads={(c) => c.name} />
+            <CoopMatrixEditor coops={coops} onChange={onChange} section="bd" heads={(c) => c.name} cols={cols} />
             <div className="bd-modal__foot">
               <Button variant="primary" type="button" onClick={() => setBdOpen(false)}>{t('done')}</Button>
             </div>
